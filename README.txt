@@ -1,0 +1,1 @@
+Suba estes arquivos na raiz do repositório. O logo foi salvo como logo-grantop.png e logo-grantop-512.png, que são os nomes usados no index.html.

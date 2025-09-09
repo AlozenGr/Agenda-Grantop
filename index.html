@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GRANTOP – Agenda & Serviços</title>
+  <link rel="icon" type="image/png" href="logo-grantop-512.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="config.js"></script>
+  <style>.min-h-col { min-height: 140px; }</style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <header class="p-4 md:p-6 bg-white shadow flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <img src="logo-grantop.png" alt="GRANTOP" class="h-10 w-auto" />
+      <h1 class="text-xl md:text-2xl font-bold">GRANTOP — Agenda & Serviços</h1>
+    </div>
+    <div class="text-sm opacity-80">Status: Recebido • Agendado • Finalizado (Campo) • Finalizado (Escritório)</div>
+  </header>
+
+  <main class="p-4 md:p-6 space-y-6">
+    <section class="bg-white shadow rounded-2xl p-4 md:p-6">
+      <h2 class="font-semibold mb-3">Novo Serviço</h2>
+      <form id="newForm" class="grid md:grid-cols-3 gap-3">
+        <input class="border rounded px-3 py-2" name="cliente" placeholder="Cliente" required />
+        <input class="border rounded px-3 py-2" name="servico" placeholder="Serviço" required />
+        <input class="border rounded px-3 py-2" name="endereco" placeholder="Endereço" />
+        <input class="border rounded px-3 py-2" name="responsavel" placeholder="Responsável" />
+        <input class="border rounded px-3 py-2" name="telefone" placeholder="Telefone/WhatsApp" />
+        <input class="border rounded px-3 py-2" name="data_agendada" type="date" />
+        <select class="border rounded px-3 py-2" name="status">
+          <option value="RECEBIDO">RECEBIDO</option>
+          <option value="AGENDADO">AGENDADO</option>
+          <option value="FINALIZADO_CAMPO">FINALIZADO_CAMPO</option>
+          <option value="FINALIZADO_ESCRITORIO">FINALIZADO_ESCRITORIO</option>
+        </select>
+        <input class="border rounded px-3 py-2 md:col-span-2" name="notas" placeholder="Notas" />
+        <button class="bg-blue-600 hover:bg-blue-700 text-white rounded px-4 py-2" type="submit">Adicionar</button>
+      </form>
+    </section>
+
+    <section class="bg-white shadow rounded-2xl p-4 md:p-6">
+      <div class="grid md:grid-cols-3 gap-3 items-end">
+        <div>
+          <label class="block text-sm mb-1">Buscar</label>
+          <input id="q" class="border rounded px-3 py-2 w-full" placeholder="Cliente, serviço, endereço..." />
+        </div>
+        <div>
+          <label class="block text-sm mb-1">Status</label>
+          <select id="fStatus" class="border rounded px-3 py-2 w-full">
+            <option value="">Todos</option>
+            <option>RECEBIDO</option>
+            <option>AGENDADO</option>
+            <option>FINALIZADO_CAMPO</option>
+            <option>FINALIZADO_ESCRITORIO</option>
+          </select>
+        </div>
+        <button id="btnRefresh" class="bg-slate-800 text-white rounded px-4 py-2">Atualizar</button>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="font-semibold mb-3">Quadro de Serviços</h2>
+      <div id="board" class="grid md:grid-cols-4 gap-4"></div>
+    </section>
+  </main>
+
+  <template id="cardTpl">
+    <div class="bg-white shadow rounded-xl p-3 space-y-2 border">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-mono opacity-70 js-id"></span>
+        <button class="text-xs text-red-600 hover:underline js-del">Excluir</button>
+      </div>
+      <div class="font-semibold js-cliente"></div>
+      <div class="text-sm opacity-80 js-servico"></div>
+      <div class="text-sm opacity-80 js-endereco"></div>
+      <div class="text-xs opacity-70 js-resp"></div>
+      <div class="text-xs opacity-70 js-tel"></div>
+      <div class="text-xs opacity-70 js-data"></div>
+      <div class="text-xs opacity-70 js-notas"></div>
+      <select class="border rounded px-2 py-1 w-full js-status">
+        <option>RECEBIDO</option>
+        <option>AGENDADO</option>
+        <option>FINALIZADO_CAMPO</option>
+        <option>FINALIZADO_ESCRITORIO</option>
+      </select>
+    </div>
+  </template>
+
+  <script>
+    const API_URL = (window.GRANTOP_CONFIG && window.GRANTOP_CONFIG.API_URL) || '';
+
+    const COLS = [
+      { key: 'RECEBIDO', title: 'Recebido' },
+      { key: 'AGENDADO', title: 'Agendado' },
+      { key: 'FINALIZADO_CAMPO', title: 'Finalizado — Campo' },
+      { key: 'FINALIZADO_ESCRITORIO', title: 'Finalizado — Escritório' },
+    ];
+
+    const state = { items: [] };
+
+    function formatDateBR(v){
+      if(!v) return '';
+      const d = new Date(v);
+      if(isNaN(d)) return v;
+      const dd = String(d.getDate()).padStart(2,'0');
+      const mm = String(d.getMonth()+1).padStart(2,'0');
+      const yy = d.getFullYear();
+      return `${dd}/${mm}/${yy}`;
+    }
+
+    async function apiList(){
+      const r = await fetch(API_URL);
+      const j = await r.json();
+      return (j.data || []).map(it => ({ ...it, data_agendada_fmt: formatDateBR(it.data_agendada) }));
+    }
+
+    async function apiAdd(payload){
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action:'add', payload })
+      }).catch(()=>{});
+    }
+    async function apiUpdate(payload){
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action:'update', payload })
+      }).catch(()=>{});
+    }
+    async function apiDelete(id){
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action:'delete', payload:{ id } })
+      }).catch(()=>{});
+    }
+
+    function render(){
+      const board = document.getElementById('board');
+      board.innerHTML = '';
+      const q = (document.getElementById('q').value || '').toLowerCase();
+      const fStatus = document.getElementById('fStatus').value;
+      COLS.forEach(col=>{
+        const wrapper = document.createElement('div');
+        wrapper.className = 'bg-slate-100 rounded-2xl p-3 min-h-col';
+        wrapper.innerHTML = `<div class="font-semibold mb-2">${col.title}</div><div class="space-y-2" data-col="${col.key}"></div>`;
+        const list = wrapper.querySelector('[data-col]');
+        state.items
+          .filter(it => it.status === col.key)
+          .filter(it => !fStatus || it.status===fStatus)
+          .filter(it => {
+            const hay = `${it.cliente||''} ${it.servico||''} ${it.endereco||''} ${it.responsavel||''} ${it.telefone||''} ${it.notas||''}`.toLowerCase();
+            return hay.includes(q);
+          })
+          .sort((a,b)=>String(a.data_agendada||'').localeCompare(String(b.data_agendada||'')))
+          .forEach(it => list.appendChild(card(it)));
+        board.appendChild(wrapper);
+      });
+    }
+
+    function card(it){
+      const tpl = document.getElementById('cardTpl');
+      const node = tpl.content.cloneNode(true);
+      node.querySelector('.js-id').textContent = it.id;
+      node.querySelector('.js-cliente').textContent = it.cliente || '';
+      node.querySelector('.js-servico').textContent = it.servico || '';
+      node.querySelector('.js-endereco').textContent = it.endereco || '';
+      node.querySelector('.js-resp').textContent = it.responsavel ? `Resp.: ${it.responsavel}` : '';
+      node.querySelector('.js-tel').textContent = it.telefone ? `Tel.: ${it.telefone}` : '';
+      node.querySelector('.js-data').textContent = it.data_agendada ? `Data: ${formatDateBR(it.data_agendada)}` : '';
+      node.querySelector('.js-notas').textContent = it.notas ? `Notas: ${it.notas}` : '';
+      const sel = node.querySelector('.js-status');
+      sel.value = it.status || 'RECEBIDO';
+      sel.addEventListener('change', async (e)=>{
+        await apiUpdate({ id: it.id, status: e.target.value });
+        await load();
+      });
+      node.querySelector('.js-del').addEventListener('click', async ()=>{
+        if (confirm('Excluir este serviço?')){ await apiDelete(it.id); await load(); }
+      });
+      return node;
+    }
+
+    async function load(){
+      state.items = await apiList();
+      render();
+    }
+
+    document.getElementById('newForm').addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const btn = e.target.querySelector('button[type="submit"]');
+      btn.disabled = true; const old = btn.textContent; btn.textContent = 'Adicionando...';
+      try {
+        const fd = new FormData(e.target);
+        const payload = Object.fromEntries(fd.entries());
+        if (!payload.status) payload.status = 'RECEBIDO';
+        await apiAdd(payload);
+      } finally {
+        e.target.reset();
+        btn.disabled = false; btn.textContent = old;
+        await load();
+      }
+    });
+    document.getElementById('btnRefresh').addEventListener('click', load);
+    document.getElementById('q').addEventListener('input', render);
+    document.getElementById('fStatus').addEventListener('change', render);
+
+    load();
+  </script>
+</body>
+</html>
