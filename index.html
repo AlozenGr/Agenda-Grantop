@@ -69,7 +69,11 @@
     <div class="bg-white shadow rounded-xl p-3 space-y-2 border">
       <div class="flex items-center justify-between gap-2">
         <span class="text-xs font-mono opacity-70 js-id"></span>
-        <button class="text-xs text-red-600 hover:underline js-del">Excluir</button>
+        <div class="flex items-center gap-2">
+          <!-- NOVO: botão Editar acima (ao lado) do Excluir -->
+          <button class="text-xs text-amber-600 hover:underline js-edit">Editar</button>
+          <button class="text-xs text-red-600 hover:underline js-del">Excluir</button>
+        </div>
       </div>
       <div class="font-semibold js-cliente"></div>
       <div class="text-sm opacity-80 js-servico"></div>
@@ -107,6 +111,17 @@
       const mm = String(d.getMonth()+1).padStart(2,'0');
       const yy = d.getFullYear();
       return `${dd}/${mm}/${yy}`;
+    }
+
+    // helper para preencher o prompt de data no formato AAAA-MM-DD a partir de um valor salvo
+    function toDateInputValue(v){
+      if(!v) return '';
+      const d = new Date(v);
+      if(isNaN(d)) return '';
+      const dd = String(d.getDate()).padStart(2,'0');
+      const mm = String(d.getMonth()+1).padStart(2,'0');
+      const yy = d.getFullYear();
+      return `${yy}-${mm}-${dd}`;
     }
 
     async function apiList(){
@@ -171,12 +186,45 @@
       node.querySelector('.js-tel').textContent = it.telefone ? `Tel.: ${it.telefone}` : '';
       node.querySelector('.js-data').textContent = it.data_agendada ? `Data: ${formatDateBR(it.data_agendada)}` : '';
       node.querySelector('.js-notas').textContent = it.notas ? `Notas: ${it.notas}` : '';
+
       const sel = node.querySelector('.js-status');
       sel.value = it.status || 'RECEBIDO';
       sel.addEventListener('change', async (e)=>{
         await apiUpdate({ id: it.id, status: e.target.value });
         await load();
       });
+
+      // NOVO: handler do botão Editar (prompts simples para manter o layout)
+      const btnEdit = node.querySelector('.js-edit');
+      btnEdit.addEventListener('click', async ()=>{
+        const cliente   = prompt('Cliente', it.cliente || '');
+        if (cliente === null) return; // cancelado
+        const servico   = prompt('Serviço', it.servico || '');
+        if (servico === null) return;
+        const endereco  = prompt('Endereço', it.endereco || '');
+        if (endereco === null) return;
+        const responsavel = prompt('Responsável', it.responsavel || '');
+        if (responsavel === null) return;
+        const telefone  = prompt('Telefone/WhatsApp', it.telefone || '');
+        if (telefone === null) return;
+        const dataISO   = prompt('Data agendada (AAAA-MM-DD)', toDateInputValue(it.data_agendada) || '');
+        if (dataISO === null) return;
+        const notas     = prompt('Notas', it.notas || '');
+        if (notas === null) return;
+
+        await apiUpdate({
+          id: it.id,
+          cliente,
+          servico,
+          endereco,
+          responsavel,
+          telefone,
+          data_agendada: dataISO || '',
+          notas
+        });
+        await load();
+      });
+
       node.querySelector('.js-del').addEventListener('click', async ()=>{
         if (confirm('Excluir este serviço?')){ await apiDelete(it.id); await load(); }
       });
